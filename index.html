@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Voice Link — NOVA CAFE</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans KR',sans-serif;background:#f5f4f0;display:flex;justify-content:center;min-height:100vh;padding:2rem 1rem;}
+#kiosk{width:100%;max-width:520px;background:#fff;border:1px solid #e5e3de;border-radius:24px;overflow:hidden;box-shadow:0 2px 24px rgba(0,0,0,.07);}
+.header{padding:1rem 1.25rem;border-bottom:1px solid #ece9e3;display:flex;align-items:center;gap:10px;}
+.logo{width:36px;height:36px;border-radius:10px;background:#7F77DD;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;}
+.title{font-size:22px;font-weight:800;}
+.badge{margin-left:auto;background:#EEEDFE;color:#534AB7;border-radius:12px;padding:7px 14px;font-weight:700;}
+.agent-top{padding:1.25rem;display:flex;align-items:center;gap:14px;border-bottom:1px solid #ece9e3;}
+.avatar{width:56px;height:56px;border-radius:50%;background:#E1F5EE;display:flex;align-items:center;justify-content:center;font-size:26px;}
+.agent-name{font-weight:800;font-size:18px;}
+.agent-sub{color:#777;margin-top:4px;}
+.voice-on{margin-left:auto;border:1px solid #ddd;border-radius:12px;padding:8px 12px;background:#fff;}
+.chat{height:380px;overflow-y:auto;background:#faf9f7;padding:1.25rem;display:flex;flex-direction:column;gap:14px;}
+.msg{display:flex;}
+.msg.user{justify-content:flex-end;}
+.bubble{max-width:78%;padding:.75rem 1rem;border-radius:18px;line-height:1.6;font-size:15px;}
+.agent .bubble{background:#fff;border:1px solid #eee;border-bottom-left-radius:5px;}
+.user .bubble{background:#7F77DD;color:#fff;border-bottom-right-radius:5px;}
+.cart{padding:1rem 1.25rem;border-top:1px solid #ece9e3;background:#fff;}
+.cart-title{font-weight:800;margin-bottom:8px;}
+.cart-list{font-size:14px;color:#555;line-height:1.6;}
+.cart-total{display:flex;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px dashed #ddd;font-weight:800;}
+.pay-btn{width:100%;margin-top:10px;padding:12px;border:none;border-radius:14px;background:#7F77DD;color:#fff;font-weight:800;cursor:pointer;}
+.pay-btn:disabled{opacity:.4;cursor:not-allowed;}
+.controls{padding:1rem 1.25rem;border-top:1px solid #ece9e3;background:#fff;}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.chip{border:1px solid #ddd;background:#fff;border-radius:14px;padding:7px 11px;font-size:13px;cursor:pointer;}
+.input-row{display:flex;gap:8px;}
+input{flex:1;border:1px solid #ddd;border-radius:20px;padding:.8rem 1rem;font-size:15px;}
+button.send{width:52px;border:none;border-radius:50%;background:#7F77DD;color:#fff;font-weight:800;cursor:pointer;}
+.status{text-align:center;color:#777;font-size:13px;margin-bottom:8px;}
+.speaking{animation:bounce .7s infinite;}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+</style>
+</head>
+
+<body>
+<div id="kiosk">
+  <div class="header">
+    <div class="logo">N</div>
+    <div class="title">Voice Link</div>
+    <div class="badge">NOVA CAFE</div>
+  </div>
+
+  <div class="agent-top">
+    <div class="avatar" id="avatar">🎤</div>
+    <div>
+      <div class="agent-name">윈터</div>
+      <div class="agent-sub">NOVA 메인보컬</div>
+    </div>
+    <button class="voice-on" onclick="toggleVoice()">🔊 ON</button>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="cart">
+    <div class="cart-title">🛒 장바구니</div>
+    <div class="cart-list" id="cart-list">아직 담긴 메뉴가 없습니다.</div>
+    <div class="cart-total">
+      <span>총 금액</span>
+      <span id="cart-total">0원</span>
+    </div>
+    <button class="pay-btn" id="pay-btn" onclick="handlePayment()" disabled>💳 결제하기</button>
+
+    <div id="payment-methods" style="display:none;margin-top:10px;">
+      <div style="font-size:13px;font-weight:800;margin-bottom:8px;">결제 수단 선택</div>
+      <label><input type="radio" name="payMethod" value="카드"> 카드</label>
+      <label style="margin-left:10px;"><input type="radio" name="payMethod" value="카카오페이"> 카카오페이</label>
+      <label style="margin-left:10px;"><input type="radio" name="payMethod" value="현금"> 현금</label>
+      <button class="pay-btn" style="margin-top:10px;" onclick="confirmPayment()">결제 확정</button>
+    </div>  </div>
+
+  <div class="controls">
+    <div class="chips">
+      <button class="chip" onclick="sendChip('달달한 음료 뭐 있어?')">달달한 음료</button>
+      <button class="chip" onclick="sendChip('카페인 없는 거 추천해줘')">카페인 없는 것</button>
+      <button class="chip" onclick="sendChip('아이스로 주문할게')">아이스로</button>
+      <button class="chip" onclick="sendChip('따뜻하게 주세요')">핫으로</button>
+    </div>
+    <div class="status" id="status">메시지를 입력해 주세요</div>
+    <div class="input-row">
+      <input id="input" placeholder="메시지 입력" onkeydown="if(event.key==='Enter')send()"/>
+      <button class="send" onclick="send()">→</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+const ELEVEN_API_KEY = 'b5ce39c6c7d30650be26694306bbfe6e00ecf1618be4e72e9cc7fc290943fa9b';
+const ELEVEN_VOICE_ID = 'fxaaFJ8KYS2XTYCXowoU';
+
+let voiceOn = true;
+let currentAudio = null;
+let cart = [];
+let pendingTemp = '';
+let speakSeq = 0;
+let started = false;
+let pendingOrder = null;
+
+const GREETING = '안녕하세요~ NOVA CAFE에 오신 걸 환영합니다! 오늘은 어떤 음료 드시고 싶으세요?';
+
+const PRICES = {
+  '아메리카노': 3500,
+  '카페라떼': 4500,
+  '초코 프라페': 5800,
+  '바닐라 라떼': 5000,
+  '딸기 스무디': 5500,
+  '고구마 라떼': 4800
+};
+function needsTemp(menu){
+  return ['아메리카노', '카페라떼', '바닐라 라떼', '고구마 라떼'].includes(menu);
+}
+
+function addMsg(role, text){
+  const chat = document.getElementById('chat');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.innerHTML = `<div class="bubble">${text}</div>`;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function setStatus(text){
+  document.getElementById('status').textContent = text;
+}
+
+function numberToKorean(num){
+  num = Number(num);
+  if(num === 0) return '영';
+
+  const nums = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+
+  function under10000ToKorean(n){
+    let result = '';
+
+    const thousands = Math.floor(n / 1000);
+    const hundreds = Math.floor((n % 1000) / 100);
+    const tens = Math.floor((n % 100) / 10);
+    const ones = n % 10;
+
+    if(thousands) result += (thousands === 1 ? '' : nums[thousands]) + '천';
+    if(hundreds) result += (hundreds === 1 ? '' : nums[hundreds]) + '백';
+    if(tens) result += (tens === 1 ? '' : nums[tens]) + '십';
+    if(ones) result += nums[ones];
+
+    return result;
+  }
+
+  const man = Math.floor(num / 10000);
+  const rest = num % 10000;
+
+  let result = '';
+
+  if(man > 0){
+    result += (man === 1 ? '' : under10000ToKorean(man)) + '만';
+  }
+
+  if(rest > 0){
+    result += under10000ToKorean(rest);
+  }
+
+  return result;
+}
+function speechText(text){
+  return text
+    .replaceAll('NOVA CAFE', '노바 카페')
+    .replaceAll('NOVA', '노바')
+    .replaceAll('CAFE', '카페')
+    .replace(/([\d,]+)원/g, (_, price) => {
+      const num = Number(price.replaceAll(',', ''));
+      return numberToKorean(num) + '원';
+    });
+  }
+
+function speakFallback(text){
+  speechSynthesis.cancel();
+  const uttr = new SpeechSynthesisUtterance(speechText(text));
+  uttr.lang = 'ko-KR';
+  speechSynthesis.speak(uttr);
+}
+
+async function speak(text){
+  if(!voiceOn) return;
+
+  const mySeq = ++speakSeq;
+  const voiceText = speechText(text);
+
+  try{
+    if(currentAudio){
+      currentAudio.pause();
+      currentAudio = null;
+    }
+    speechSynthesis.cancel();
+
+    const avatar = document.getElementById('avatar');
+    avatar.classList.add('speaking');
+
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ELEVEN_VOICE_ID}`, {
+      method: "POST",
+      headers: {
+        "xi-api-key": ELEVEN_API_KEY,
+        "Content-Type": "application/json",
+        "Accept": "audio/mpeg"
+      },
+      body: JSON.stringify({
+        text: voiceText,
+        model_id: "eleven_multilingual_v2",
+        voice_settings: {
+          stability: 0.45,
+          similarity_boost: 0.8,
+          style: 0.35,
+          use_speaker_boost: true
+        }
+      })
+    });
+
+    if(mySeq !== speakSeq) return;
+    if(!res.ok) throw new Error(await res.text());
+
+    const blob = await res.blob();
+    if(mySeq !== speakSeq) return;
+
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    currentAudio = audio;
+
+    audio.onended = () => {
+      if(mySeq === speakSeq){
+        avatar.classList.remove('speaking');
+        currentAudio = null;
+      }
+      URL.revokeObjectURL(url);
+    };
+
+    await audio.play();
+
+  }catch(e){
+    if(mySeq !== speakSeq) return;
+    console.error('ElevenLabs 실패 → 기본 TTS 사용:', e);
+    document.getElementById('avatar').classList.remove('speaking');
+    speakFallback(text);
+  }
+}
+
+function toggleVoice(){
+  voiceOn = !voiceOn;
+  document.querySelector('.voice-on').textContent = voiceOn ? '🔊 ON' : '🔇 OFF';
+  if(!voiceOn){
+    if(currentAudio) currentAudio.pause();
+    speechSynthesis.cancel();
+  }
+}
+
+function extractQty(text){
+  const t = text.replace(/\s+/g,'');
+
+  const n = t.match(/(\d+)/);
+  if(n) return Math.min(10, Math.max(1, Number(n[1])));
+
+  if(t.includes('열')) return 10;
+  if(t.includes('아홉')) return 9;
+  if(t.includes('여덟')) return 8;
+  if(t.includes('일곱')) return 7;
+  if(t.includes('여섯')) return 6;
+  if(t.includes('다섯')) return 5;
+  if(t.includes('네잔') || t.includes('넷') || t.includes('네개')) return 4;
+  if(t.includes('세잔') || t.includes('셋') || t.includes('세개')) return 3;
+  if(t.includes('두잔') || t.includes('둘') || t.includes('두개')) return 2;
+  if(t.includes('한잔') || t.includes('하나') || t.includes('한개')) return 1;
+
+  return 1;
+}
+
+function qtyToKorean(qty){
+  return {
+    1:'한',2:'두',3:'세',4:'네',5:'다섯',
+    6:'여섯',7:'일곱',8:'여덟',9:'아홉',10:'열'
+  }[qty] || String(qty);
+}
+
+function formatQty(qty){
+  return `${qtyToKorean(qty)} 잔`;
+}
+
+function extractTemp(text){
+  if(text.includes('아이스') || text.includes('차갑')) return '아이스';
+  if(text.includes('핫') || text.includes('따뜻') || text.includes('뜨거')) return '핫';
+  return '';
+}
+
+function normalizeMenu(text){
+  const t = text.replace(/\s+/g,'');
+  if(t.includes('아메리카노') || t.includes('아아')) return '아메리카노';
+  if(t.includes('카페라떼') || t.includes('카페라테')) return '카페라떼';
+  if(t.includes('초코프라페')) return '초코 프라페';
+  if(t.includes('바닐라라떼')) return '바닐라 라떼';
+  if(t.includes('딸기스무디')) return '딸기 스무디';
+  if(t.includes('고구마라떼')) return '고구마 라떼';
+  return null;
+}
+
+function makeOrder(text){
+  const menu = normalizeMenu(text);
+  if(!menu) return null;
+
+  const temp = extractTemp(text) || pendingTemp;
+  pendingTemp = '';
+
+  return {
+    menu,
+    qty: extractQty(text),
+    temp
+  };
+}
+
+function formatItem(item){
+  return `${item.temp ? item.temp + ' ' : ''}${item.menu} ${formatQty(item.qty)}`;
+}
+
+function itemPrice(item){
+  return (PRICES[item.menu] || 4500) * item.qty;
+}
+
+function totalPrice(){
+  return cart.reduce((sum, item) => sum + itemPrice(item), 0);
+}
+
+function won(n){
+  return `${n.toLocaleString('ko-KR')}원`;
+}
+
+function renderCart(){
+  const list = document.getElementById('cart-list');
+  const total = document.getElementById('cart-total');
+  const payBtn = document.getElementById('pay-btn');
+
+  if(cart.length === 0){
+    list.textContent = '아직 담긴 메뉴가 없습니다.';
+    total.textContent = '0원';
+    payBtn.disabled = true;
+    return;
+  }
+
+  list.innerHTML = cart.map((item, i) =>
+    `${i + 1}. ${formatItem(item)} · ${won(itemPrice(item))}`
+  ).join('<br>');
+
+  total.textContent = won(totalPrice());
+  payBtn.disabled = false;
+}
+function handlePayment(fromVoice=false){
+  if(cart.length === 0){
+    const msg = '아직 담긴 메뉴가 없습니다. 먼저 메뉴를 말씀해 주세요!';
+    if(!fromVoice){
+      addMsg('agent', msg);
+      speak(msg);
+    }
+    return msg;
+  }
+
+  const box = document.getElementById('payment-methods');
+  if(box) box.style.display = 'block';
+
+  const msg = `총 금액은 ${won(totalPrice())}입니다. 결제 수단을 선택해 주세요.`;
+  if(!fromVoice){
+    addMsg('agent', msg);
+    speak(msg);
+  }
+  return msg;
+}
+
+function confirmPayment(){
+  const selected = document.querySelector('input[name="payMethod"]:checked');
+
+  if(!selected){
+    const msg = '결제 수단을 먼저 선택해 주세요!';
+    addMsg('agent', msg);
+    speak(msg);
+    return;
+  }
+
+  const method = selected.value;
+  const summary = cart.map(formatItem).join(', ');
+  const total = won(totalPrice());
+  const msg = `주문하신 메뉴는 ${summary}입니다. 총 금액은 ${total}입니다. ${method} 결제로 완료되었습니다. 이용해주셔서 감사합니다!`;
+
+  addMsg('agent', msg);
+  speak(msg);
+
+  cart = [];
+  pendingTemp = '';
+  pendingOrder = null;
+  renderCart();
+
+  const box = document.getElementById('payment-methods');
+  if(box) box.style.display = 'none';
+
+  document.querySelectorAll('input[name="payMethod"]').forEach(r => r.checked = false);
+}
+function reply(input){
+  if(input.includes('결제') || input.includes('계산')){
+    return handlePayment(true);
+  }
+
+  if(pendingOrder){
+    if(input.includes('아이스') || input.includes('차갑')){
+      pendingOrder.temp = '아이스';
+      cart.push(pendingOrder);
+      const msg = `${formatItem(pendingOrder)} 주문 담았습니다! 금액은 ${won(itemPrice(pendingOrder))}입니다.`;
+      pendingOrder = null;
+      renderCart();
+      return msg;
+    }
+
+    if(input.includes('핫') || input.includes('따뜻') || input.includes('뜨거')){
+      pendingOrder.temp = '핫';
+      cart.push(pendingOrder);
+      const msg = `${formatItem(pendingOrder)} 주문 담았습니다! 금액은 ${won(itemPrice(pendingOrder))}입니다.`;
+      pendingOrder = null;
+      renderCart();
+      return msg;
+    }
+  }
+
+  if(input.includes('카페인') || input.includes('디카페인')){
+    return '카페인 없는 메뉴로는 고구마 라떼를 추천드릴게요!';
+  }
+
+  if(input.includes('달달') || input.includes('달콤')){
+    return '달달한 음료로는 초코 프라페, 바닐라 라떼, 딸기 스무디가 있어요!';
+  }
+
+  const order = makeOrder(input);
+  if(order){
+    if(needsTemp(order.menu) && !order.temp){
+      pendingOrder = order;
+      return `${order.menu}는 아이스로 드릴까요, 따뜻하게 드릴까요?`;
+    }
+
+    cart.push(order);
+    renderCart();
+    return `${formatItem(order)} 주문 담았습니다! 금액은 ${won(itemPrice(order))}입니다.`;
+  }
+
+  if(input.includes('아이스')){
+    pendingTemp = '아이스';
+    return '아이스로 주문 도와드릴게요. 원하시는 메뉴명을 말씀해 주세요!';
+  }
+
+  if(input.includes('핫') || input.includes('따뜻')){
+    pendingTemp = '핫';
+    return '따뜻하게 주문 도와드릴게요. 원하시는 메뉴명을 말씀해 주세요!';
+  }
+
+  return '원하시는 메뉴를 말씀해 주세요!';
+}
+
+function sendChip(text){
+  document.getElementById('input').value = text;
+  send();
+}
+
+function send(){
+  if(!started){
+    started = true;
+  }
+
+  const input = document.getElementById('input');
+  const text = input.value.trim();
+  if(!text) return;
+
+  input.value = '';
+  addMsg('user', text);
+  setStatus('윈터가 주문을 확인하는 중...');
+
+  setTimeout(() => {
+    const res = reply(text);
+    addMsg('agent', res);
+    speak(res);
+    setStatus('메시지를 입력해 주세요');
+  }, 250);
+}
+
+
+
+
+window.addEventListener('DOMContentLoaded', () => {
+  renderCart();
+  addMsg('agent', GREETING);
+});
+
+document.addEventListener('click', () => {
+  if(!started){
+    started = true;
+    speak(GREETING);
+  }
+}, { once:true });
+</script>
+</body>
+</html>
